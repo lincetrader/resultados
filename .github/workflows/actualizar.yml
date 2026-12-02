@@ -1,0 +1,61 @@
+# Recalcula snapshot.json desde la Bitácora y publica la web en GitHub Pages.
+# Los datos privados (URL de la Bitácora, capital base, exclusiones) llegan por el secret CONFIG_PRIVADA.
+# Si el cálculo falla, no se publica nada y la web sigue con los últimos datos buenos.
+name: Actualizar tarjeta
+
+on:
+  schedule:
+    - cron: "47 21 * * 1-5"   # 22:47 en Madrid (23:47 en verano): después del cierre de EE. UU.
+    - cron: "17 6 * * 2-6"    # 7:17 en Madrid: recoge lo apuntado en la Bitácora por la noche
+  workflow_dispatch:          # botón «Run workflow» para actualizar a mano
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      TZ: Europe/Madrid
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Caché de sectores (Yahoo): solo se consultan los tickers nuevos
+      - uses: actions/cache@v4
+        with:
+          path: cache
+          key: sectores-${{ github.run_id }}
+          restore-keys: sectores-
+
+      - name: Calcular snapshot (solo % y ratios)
+        env:
+          CONFIG_PRIVADA: ${{ secrets.CONFIG_PRIVADA }}
+        run: |
+          mkdir -p _site
+          cp web/index.html _site/
+          [ -f web/CNAME ] && cp web/CNAME _site/ || true
+          node generar-snapshot.mjs _site/snapshot.json
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4

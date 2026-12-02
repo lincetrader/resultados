@@ -1,0 +1,16 @@
+/* config.js · GENERADO por tools/sincronizar-motor.mjs a partir de trading-platform-v2/js/core/config.js. No editar aquí.
+   Solo lleva la parte pública. Lo privado (URL de la Bitácora, capital base, exclusiones) entra por la variable de
+   entorno CONFIG_PRIVADA, que en GitHub es un secret cifrado. */
+const PUB={"columns":{"ref":{"aliases":["REF"],"letter":"A"},"state":{"aliases":["STATE"],"letter":"B"},"subject":{"aliases":["SUBJECT","SUJETO","SUJ"],"letter":"C"},"broker":{"aliases":["BROKER"],"letter":"D"},"account":{"aliases":["ACCOUNT","ACOUNT"],"letter":"E"},"subaccount":{"aliases":["SUBACCOUNT","SUBACOUNT"],"letter":"F"},"ticker":{"aliases":["TICKER"],"letter":"G"},"strategy":{"aliases":["INITIAL STRATEGY","ESTRATEGIA"],"letter":"H"},"assigned":{"aliases":["ASIG.","ASIG","ASSIGNED"],"letter":"I"},"cash":{"aliases":["CASH"],"letter":"J"},"dateOpen":{"aliases":["DATE_OPEN","DATE OPEN"],"letter":"L"},"dateClose":{"aliases":["DATE_CLOSE","DATE CLOSE"],"letter":"M"},"days":{"aliases":["DAYS"],"letter":"N"},"roi":{"aliases":["ROI"],"letter":"X"},"efi":{"aliases":["% EFI","%EFI","EFI"],"letter":"AA"},"entryAvg":{"aliases":["Entry_Avg","ENTRY_AVG","Entry Avg"],"letter":"P"},"exitAvg":{"aliases":["Exit_Avg","EXIT_AVG","Exit Avg"],"letter":"Q"},"mae":{"aliases":["MAE"],"letter":"S"},"mfe":{"aliases":["MFE"],"letter":"T"},"maxExposure":{"aliases":["Max Exposure","MAX EXPOSURE","MaxExposure"],"letter":"V"},"netliq":{"aliases":["NETLIQ","Net Liq"],"letter":"R"},"alpha":{"aliases":["Alpha","ALPHA"],"letter":"AB"},"notes":{"aliases":["NOTES","Notes"],"letter":"AC"},"sector":{"aliases":["Sector","SECTOR"],"letter":"AD"},"industry":{"aliases":["Industry","INDUSTRY"],"letter":"AE"},"month":{"aliases":["MES","MONTH","Mes"],"letter":"O"},"etiquetas":{"aliases":["#Etiquetas","Etiquetas","ETIQUETAS","Tags","TAGS"]},"stop":{"aliases":["STOP","Stop","STOP INICIAL"]},"tcb":{"aliases":["TCB"]},"costBasis":{"aliases":["Cost Basis","COST BASIS","CostBasis"]}},"spyColumns":{"date":{"aliases":["Date","DATE","Fecha"],"letter":"A"},"close":{"aliases":["Close","CLOSE","Cierre","Precio"],"letter":"B"}},"states":{"open":"OPEN","close":"CLOSE"},"tradingDays":252,"sources":{"POSITIONS":{"dateFormat":"DMY"},"SPY":{"dateFormat":"MDY"}},"localProxy":"/fetch?u=","v2":{"api":{"exclusions":"/api/exclusiones"}},"targets":{"annualPctByAccount":{"ACTIVE":20,"RETIREMENT":12,"TOTAL":16}},"riskThresholds":{"ddWarnPct":5,"ddDangerPct":7,"ddMaxPct":10}};
+function privada(){
+  const raw=(typeof process!=="undefined"&&process.env&&process.env.CONFIG_PRIVADA)||"";
+  if(!raw)throw new Error("Falta la variable de entorno CONFIG_PRIVADA");
+  let j;try{j=JSON.parse(raw);}catch(e){throw new Error("CONFIG_PRIVADA no es un JSON válido");}
+  if(!j.positions||!j.capital||!j.capital.ACTIVE||!j.capital.RETIREMENT)throw new Error("CONFIG_PRIVADA incompleta (positions, capital.ACTIVE, capital.RETIREMENT)");
+  return j;
+}
+const P=privada();
+export const CFG={...PUB,
+  sources:{POSITIONS:{...PUB.sources.POSITIONS,url:P.positions},SPY:{...PUB.sources.SPY,url:P.spy||""}},
+  capitalBase:{ACTIVE:Number(P.capital.ACTIVE),RETIREMENT:Number(P.capital.RETIREMENT),TOTAL:Number(P.capital.ACTIVE)+Number(P.capital.RETIREMENT)},
+  excluir:Array.isArray(P.excluir)?P.excluir.map(String):[]};

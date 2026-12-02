@@ -1,0 +1,140 @@
+/* generar-snapshot.mjs · Calcula snapshot.json para la tarjeta pública (solo % y ratios, nunca importes).
+   Uso:  CONFIG_PRIVADA='{"positions":"…","spy":"…","capital":{"ACTIVE":…,"RETIREMENT":…},"excluir":["REF",…]}' \
+         node generar-snapshot.mjs [salida.json]
+   Pruebas sin red: POSITIONS_FILE=ruta.csv SPY_FILE=ruta.csv (en vez de descargar las URL).
+   Fórmulas: motor/ = copia literal del núcleo de la plataforma v2 (METRICS validado contra la hoja Métricas).
+   REGLA: este script NUNCA imprime importes, capital ni URL. Los registros de GitHub Actions son públicos. */
+import fs from "node:fs";
+import path from "node:path";
+import {CFG} from "./motor/config.js";
+import {SHEETS} from "./motor/sheets.js";
+import {METRICS} from "./motor/metrics.js";
+import {EXCLUDE} from "./motor/exclusions.js";
+
+const OUT=process.argv[2]||"_site/snapshot.json";
+const SECT_CACHE=process.env.SECTORES_CACHE||"cache/sectores.json";
+const SUBJECT="ART";
+const CUENTAS={
+  ACTIVE:{label:"ACTIVE",claim:"Metodología: Growth Investing + Momentum aplicados a swing trading"},
+  RETIREMENT:{label:"RETIREMENT",claim:"Metodología: Swing trading sobre ETFs sectoriales + Mega Caps"}
+};
+const LISTA={estrategia:"EQUITIES",sinTickers:["SGOV"],sinSubcuentas:["INCOME","HOLD"],diasCerradas:7,minCerradas:5};
+/* Cerradas: las de los últimos 7 días y, si son menos de 5, se completa con las más recientes (así la lista no sale vacía
+   en semanas sin cierres). Cada fila lleva su fecha de cierre. */
+/* Sectores de ETF (hoja SECTORES de la Bitácora; mismo mapa que Compartir.html). Yahoo no da sector a los ETF. */
+const ETF={"XLB":"Basic Materials","SPY":"Large Cap","XLI":"Industrials","XLU":"Utilities","TLT":"Bond","XLY":"Consumer Cyclical",
+  "XLK":"Technology","XLV":"Healthcare","XLP":"Consumer Defensive","XLC":"Communication Services","IWM":"Small Cap","XLF":"Financial",
+  "XRT":"Real Estate","XLE":"Energy","QQQ":"Technology","XOP":"Energy","GLD":"Basic Materials","IAU":"Basic Materials","SMH":"Technology",
+  "SPLG":"Large Cap","FXI":"Large Cap","XME":"Metals & Mining","GDX":"Basic Materials","EWY":"Large Cap","EEM":"Large Cap","BITO":"Divisa",
+  "VTI":"Large Cap","TMF":"Bond","BIL":"Bond","IGV":"Technology","IWB":"Small Cap","CIBR":"Technology","SCHD":"Large Cap","SCHG":"Large Cap",
+  "SLV":"Basic Materials","URA":"Basic Materials","SGOV":"Bond","TQQQ":"Technology 3X","SOXL":"Technology 3X","LIT":"Basic Materials",
+  "XBI":"Healthcare","IBIT":"Divisa","IWN":"Small Cap","IWS":"Mid Cap","IPO":"Technology","DIA":"Large Cap","HYG":"Bond","LQD":"Bond",
+  "VWO":"Large Cap","EFA":"Large Cap","ARKK":"Technology","ARKG":"Healthcare","SOXX":"Technology","IBB":"Healthcare","KRE":"Financial",
+  "VNQ":"Real Estate","KWEB":"Technology","XLRE":"Real Estate","HNDL":"Technology","IVE":"Large Cap","DGRO":"Large Cap","IVW":"Large Cap",
+  "VIG":"Large Cap","VYM":"Large Cap","IEF":"Bond","MAGS":"Large Cap","RSP":"Large Cap"};
+
+const r3=x=>(x==null||!isFinite(x))?null:Math.round(x*1000)/1000;
+const iso=d=>{const p=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());};
+
+/* ---------- descarga (sin imprimir la URL) ---------- */
+async function texto(urlOrFile,file,label){
+  if(file)return fs.readFileSync(file,"utf8");
+  if(!urlOrFile)return "";
+  for(let i=1;i<=3;i++){
+    try{const r=await fetch(urlOrFile,{redirect:"follow",signal:AbortSignal.timeout(30000)});
+      if(!r.ok)throw new Error("HTTP "+r.status);const t=await r.text();if(!t.trim())throw new Error("vacío");return t;}
+    catch(e){console.log(label+": intento "+i+" fallido ("+e.message+")");if(i<3)await new Promise(s=>setTimeout(s,5000*i));}
+  }
+  throw new Error(label+": no se pudo descargar");
+}
+
+/* ---------- sectores: caché + Yahoo (cookie + crumb) + mapa de ETF ---------- */
+async function yahooSectores(tickers){
+  if(!tickers.length)return {};
+  const UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36";
+  try{
+    const r0=await fetch("https://fc.yahoo.com",{headers:{"User-Agent":UA},redirect:"manual",signal:AbortSignal.timeout(15000)}).catch(()=>null);
+    const ck=r0?(r0.headers.getSetCookie?r0.headers.getSetCookie():[]).map(c=>c.split(";")[0]).join("; "):"";
+    const rc=await fetch("https://query2.finance.yahoo.com/v1/test/getcrumb",{headers:{"User-Agent":UA,Cookie:ck},signal:AbortSignal.timeout(15000)});
+    const crumb=(await rc.text()).trim();
+    if(!rc.ok||!crumb||crumb.length>40)throw new Error("sin crumb");
+    const out={};
+    for(const t of tickers){
+      try{const u="https://query2.finance.yahoo.com/v10/finance/quoteSummary/"+encodeURIComponent(t)+"?modules=assetProfile&crumb="+encodeURIComponent(crumb);
+        const r=await fetch(u,{headers:{"User-Agent":UA,Cookie:ck,Accept:"application/json"},signal:AbortSignal.timeout(15000)});
+        const j=await r.json();const s=(((j.quoteSummary||{}).result||[])[0]||{}).assetProfile||{};
+        if(s.sector)out[t]=s.sector;}
+      catch(e){}
+    }
+    console.log("Sectores Yahoo: "+Object.keys(out).length+" de "+tickers.length);
+    return out;
+  }catch(e){console.log("Sectores Yahoo no disponibles ("+e.message+"); se usa la caché y el mapa de ETF");return {};}
+}
+async function sectores(tickers){
+  let cache={};try{cache=JSON.parse(fs.readFileSync(SECT_CACHE,"utf8"));}catch(e){}
+  const falta=tickers.filter(t=>!cache[t]&&!ETF[t]);
+  Object.assign(cache,await yahooSectores(falta));
+  try{fs.mkdirSync(path.dirname(SECT_CACHE),{recursive:true});fs.writeFileSync(SECT_CACHE,JSON.stringify(cache,null,1));}catch(e){}
+  return t=>{const v=cache[t];if(v&&!/^[\d.,\s$%-]+$/.test(String(v))&&v!=="Unknown")return v;return ETF[t]||"";};
+}
+
+/* ---------- listas de posiciones (misma regla que Compartir.html) ---------- */
+function filtroBase(p,acc){
+  return p.subject===SUBJECT&&p.account===acc&&!EXCLUDE.isExcluded(p.ref)&&
+    !LISTA.sinTickers.includes(p.ticker)&&!LISTA.sinSubcuentas.includes(p.subaccount);
+}
+function abiertas(pos,acc,cap,sec,hoy){
+  const l=pos.filter(p=>p.state===CFG.states.open&&filtroBase(p,acc)&&String(p.strategy).toUpperCase()===LISTA.estrategia);
+  const rows=l.map(p=>({t:p.ticker,s:sec(p.ticker),d:p.dateOpen?Math.round((hoy-p.dateOpen)/864e5):(p.days??null),
+    roi:r3(p.roi),a:r3(p.alpha),c:r3(Math.abs(p.netliq||0)/cap*100)}))
+    .sort((a,b)=>(b.roi??-1e9)-(a.roi??-1e9));
+  return {rows,invertido:r3(l.reduce((s,p)=>s+Math.abs(p.netliq||0),0)/cap*100)};
+}
+function cerradas(pos,acc,sec,hoy){
+  const desde=iso(new Date(hoy.getTime()-LISTA.diasCerradas*864e5)),hasta=iso(hoy);
+  const todas=pos.filter(p=>p.state===CFG.states.close&&filtroBase(p,acc)&&p.dateCloseIso&&p.dateCloseIso<=hasta)
+    .sort((a,b)=>a.dateCloseIso<b.dateCloseIso?1:a.dateCloseIso>b.dateCloseIso?-1:0);
+  const semana=todas.filter(p=>p.dateCloseIso>=desde);
+  const l=semana.length>=LISTA.minCerradas?semana:todas.slice(0,LISTA.minCerradas);
+  return l.map(p=>({t:p.ticker,s:sec(p.ticker),d:p.days,roi:r3(p.roi),a:r3(p.alpha),e:r3(p.efi),f:p.dateCloseIso}))
+    .sort((a,b)=>a.f<b.f?1:a.f>b.f?-1:(b.roi??-1e9)-(a.roi??-1e9));
+}
+
+/* ---------- principal ---------- */
+const hoy=new Date();const year=hoy.getFullYear();
+CFG.excluir.forEach(ref=>EXCLUDE.add({ref}));
+const tP=await texto(CFG.sources.POSITIONS.url,process.env.POSITIONS_FILE,"POSITIONS");
+let tS="";try{tS=await texto(CFG.sources.SPY.url,process.env.SPY_FILE,"SPY");}catch(e){console.log(e.message);}
+const positions=SHEETS.normalizePositions(SHEETS.parseCSV(tP));
+const spyRows=tS?SHEETS.normalizeSPY(SHEETS.parseCSV(tS)):[];
+if(positions.length<20)throw new Error("POSITIONS con "+positions.length+" filas: algo falla, no se publica");
+
+const desde=iso(new Date(hoy.getTime()-LISTA.diasCerradas*864e5));
+const tks=[...new Set(positions.filter(p=>p.subject===SUBJECT&&p.ticker&&(p.state===CFG.states.open||(p.dateCloseIso&&p.dateCloseIso>=desde))).map(p=>p.ticker))];
+const sec=await sectores(tks);
+
+const spyR=spyRows.filter(p=>p.iso>=year+"-01-01"&&p.iso<=iso(hoy));
+const base=spyR.length>1?spyR[0].close:null;
+const out={generado:hoy.toISOString(),year,titulo:"Arturo - (2035) Especulación",cuentas:{},
+  spy:base?{pct:r3((spyR[spyR.length-1].close/base-1)*100),d:spyR.map(p=>p.iso),v:spyR.map(p=>r3((p.close/base-1)*100))}:null,
+  diasCerradas:LISTA.diasCerradas,minCerradas:LISTA.minCerradas,dd:{aviso:CFG.riskThresholds.ddWarnPct,peligro:CFG.riskThresholds.ddDangerPct,limite:CFG.riskThresholds.ddMaxPct}};
+
+for(const acc of Object.keys(CUENTAS)){
+  const cap=CFG.capitalBase[acc];
+  const m=METRICS.compute(positions,{account:acc,year,subject:SUBJECT});const k=m.kpis;const cum=m.daily.cum;
+  const ab=abiertas(positions,acc,cap,sec,hoy);const ce=cerradas(positions,acc,sec,hoy);
+  const fmt=d=>d.toLocaleDateString("es-ES",{day:"numeric",month:"short",timeZone:process.env.TZ||"Europe/Madrid"});
+  out.cuentas[acc]={label:CUENTAS[acc].label,claim:CUENTAS[acc].claim,objetivo:CFG.targets.annualPctByAccount[acc],
+    kpis:{operaciones:k.operaciones,rentPct:r3(k.cagr),peakPct:r3(Math.max(0,...cum)/cap*100),
+      winRate:r3(k.winRate),profitFactor:r3(k.profitFactor),rr:r3(k.rr),efi:r3(k.efi),sharpe:r3(k.sharpe),sortino:r3(k.sortino),
+      recovery:r3(k.recovery),roiMedio:r3(k.roiMedio),avgGainPct:r3(k.avgGainPct),avgLossPct:r3(k.avgLossPct),
+      medianaDias:r3(k.medianaDias),streakWins:k.streakWins,streakLosses:k.streakLosses,
+      maxDDPct:r3(Math.abs(m.maxDrawdownAbs)/cap*100),curDDPct:r3(Math.abs(m.currentDD)/cap*100)},
+    curva:{d:m.daily.isoDates,v:cum.map(c=>r3(c/cap*100))},
+    abiertas:ab.rows,invertido:ab.invertido,cerradas:ce,
+    rango:fmt(new Date(hoy.getTime()-LISTA.diasCerradas*864e5))+" → "+fmt(hoy)};
+  console.log(acc+": "+k.operaciones+" cerradas en "+year+" · "+ab.rows.length+" abiertas · "+ce.length+" en la lista de cerradas");
+}
+fs.mkdirSync(path.dirname(OUT)||".",{recursive:true});
+fs.writeFileSync(OUT,JSON.stringify(out));
+console.log("snapshot.json listo ("+spyR.length+" cierres de SPY, "+EXCLUDE.list().length+" exclusiones)");

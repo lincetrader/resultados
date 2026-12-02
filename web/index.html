@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arturo · (2035) Especulación</title>
+<meta name="description" content="Resultados de trading del año, solo en porcentaje: rentabilidad, caída desde máximos, métricas del sistema y posiciones.">
+<meta name="robots" content="noindex,nofollow">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Arturo · (2035) Especulación">
+<meta property="og:description" content="Resultados de trading del año, solo en porcentaje. Se actualiza solo cada día de mercado.">
+<meta name="theme-color" content="#f4f6f9">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231361c9'/%3E%3Cpath d='M6 22l6-6 5 4 9-10' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root{
+  color-scheme: light;
+  --bg:#f4f6f9; --card:#ffffff; --line:#e3e8ee; --line-soft:#eef2f6; --track:#dfe5ec;
+  --ink:#111820; --dim:#54606d; --mute:#8a95a3;
+  --gain:#0f7a35; --loss:#c92a37; --warn:#96690a; --accent:#1361c9;
+  --act:#8b2020; --act-bg:#f7eaea; --act-bd:#e6cccc;
+  --ret:#0d7a4e; --ret-bg:#e6f5ee; --ret-bd:#c6e6d7;
+  --r:16px; --shadow:0 1px 2px rgba(17,24,32,.05), 0 8px 24px -12px rgba(17,24,32,.18);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--ink);
+  font:16px/1.5 -apple-system,"Segoe UI",system-ui,Roboto,Arial,sans-serif;
+  -webkit-font-smoothing:antialiased; padding:20px 14px 40px;
+}
+.wrap{max-width:900px;margin:0 auto}
+.mono{font-family:ui-monospace,"SF Mono",Consolas,"DejaVu Sans Mono",monospace;font-variant-numeric:tabular-nums}
+.gain{color:var(--gain)} .loss{color:var(--loss)} .warn{color:var(--warn)}
+
+/* ---------- cabecera ---------- */
+header{margin-bottom:18px}
+h1{font-size:clamp(26px,7vw,40px);line-height:1.12;letter-spacing:-.02em;font-weight:800}
+.claim{color:var(--dim);font-size:clamp(14px,3.6vw,17px);margin-top:8px;max-width:640px}
+.pills{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.pill{
+  font-size:12.5px;font-weight:700;letter-spacing:.03em;padding:7px 13px;border-radius:999px;
+  background:#e9edf2;color:var(--dim);border:1px solid var(--line);white-space:nowrap;
+}
+.pill--act{background:var(--act-bg);color:var(--act);border-color:var(--act-bd)}
+.pill--ret{background:var(--ret-bg);color:var(--ret);border-color:var(--ret-bd)}
+
+/* ---------- pestañas ---------- */
+.tabs{display:flex;gap:6px;margin:18px 0 16px;background:#e9edf2;padding:5px;border-radius:12px;border:1px solid var(--line)}
+.tabs button{
+  flex:1;border:0;background:transparent;color:var(--dim);font:inherit;font-weight:700;font-size:14.5px;
+  padding:10px 8px;border-radius:9px;cursor:pointer;transition:.18s;
+}
+.tabs button[data-on="1"][data-acc="ACTIVE"]{background:var(--act);color:#fff;box-shadow:var(--shadow)}
+.tabs button[data-on="1"][data-acc="RETIREMENT"]{background:var(--ret);color:#fff;box-shadow:var(--shadow)}
+
+/* ---------- tarjetas ---------- */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:20px;margin-bottom:14px}
+.eyebrow{font-size:11.5px;font-weight:800;letter-spacing:.11em;text-transform:uppercase;color:var(--mute)}
+h2{font-size:18px;font-weight:750;letter-spacing:-.01em}
+.sub{color:var(--mute);font-size:12.5px;margin-top:3px}
+
+/* ---------- héroe ---------- */
+.hero-num{font-size:clamp(48px,14vw,76px);font-weight:800;letter-spacing:-.035em;line-height:1;margin:8px 0 2px}
+.hero-note{color:var(--mute);font-size:13px}
+.meter{margin-top:20px}
+.meter__head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:9px}
+.meter__lab{font-size:12px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--mute)}
+.meter__val{font-size:20px;font-weight:800}
+.bar{position:relative;height:22px;border-radius:999px;background:var(--track);overflow:hidden}
+.bar__fill{position:absolute;inset:0 auto 0 0;border-radius:999px;width:0;transition:width 1.1s cubic-bezier(.22,.9,.3,1)}
+.bar__ghost{position:absolute;top:0;bottom:0;border-radius:999px;opacity:.26;width:0;transition:width 1.1s cubic-bezier(.22,.9,.3,1) .1s}
+.bar__zone{position:absolute;top:0;bottom:0;opacity:.17}
+.marks{position:relative;height:34px;margin-top:2px}
+.mark{position:absolute;top:0;transform:translateX(-50%);text-align:center;font-size:11px;color:var(--mute);white-space:nowrap}
+.mark i{display:block;width:1px;height:9px;background:var(--mute);margin:0 auto 3px}
+.mark--key{color:var(--ink);font-weight:800}
+.mark--key i{background:var(--ink);width:2px;height:11px}
+.mark--peak{color:var(--dim)}
+.mark--peak i{background:var(--dim)}
+.mark--pace{color:var(--accent);font-weight:700}
+.mark--pace i{background:var(--accent);width:2px}
+.aviso{background:#fff7e0;border:1px solid #ecd9a3;color:#6b4e00;border-radius:12px;padding:10px 14px;font-size:13px;margin-bottom:14px}
+.hr{height:1px;background:var(--line-soft);margin:20px 0}
+
+/* ---------- métricas ---------- */
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:14px 12px 12px;text-align:center;box-shadow:var(--shadow)}
+.kpi__lab{font-size:11.5px;font-weight:700;color:var(--dim);line-height:1.3;min-height:2.6em;display:flex;align-items:center;justify-content:center}
+.kpi__val{font-size:clamp(22px,6vw,27px);font-weight:800;letter-spacing:-.02em;margin:2px 0 8px}
+.kpi__bar{position:relative;height:5px;border-radius:99px;background:var(--track);margin:0 4px}
+.kpi__fill{position:absolute;inset:0 auto 0 0;border-radius:99px;width:0;transition:width .9s cubic-bezier(.22,.9,.3,1)}
+.kpi__tick{position:absolute;top:-3px;width:1px;height:11px;background:var(--mute);opacity:.75}
+.kpi__scale{position:relative;height:15px;margin:3px 4px 0}
+.kpi__scale span{position:absolute;transform:translateX(-50%);font-size:9.5px;color:var(--mute)}
+.kpi__cap{font-size:10.5px;color:var(--mute);margin-top:6px;line-height:1.3}
+
+/* ---------- gráfico ---------- */
+#chart svg{display:block;width:100%;height:auto}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:12px;color:var(--dim)}
+.legend i{display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+
+/* ---------- listas de posiciones ---------- */
+.rows{margin-top:14px}
+.row{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:12px 0;border-top:1px solid var(--line-soft)}
+.row:first-child{border-top:0}
+.row__t{font-weight:800;font-size:16px;letter-spacing:.01em}
+.row__s{font-size:12px;color:var(--mute);margin-top:1px}
+.row__roi{font-size:19px;font-weight:800;text-align:right;letter-spacing:-.02em}
+.row__meta{grid-column:1/-1;display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--dim);margin-top:2px}
+.row__meta b{font-weight:700;color:var(--ink)}
+.empty{color:var(--mute);font-size:14px;padding:14px 0}
+
+footer{color:var(--mute);font-size:11.5px;line-height:1.6;text-align:center;margin-top:26px;padding:0 6px}
+.stamp{display:inline-block;margin-bottom:8px;font-weight:700;color:var(--dim)}
+
+@media (min-width:640px){
+  body{padding:34px 24px 56px}
+  .card{padding:26px}
+  .grid{grid-template-columns:repeat(3,1fr);gap:12px}
+  .kpi__lab{min-height:1.4em}
+  .row{grid-template-columns:2.4fr .9fr .8fr .9fr .9fr;align-items:center;gap:10px}
+  .row__s{margin-top:0;font-size:13px;color:var(--dim)}
+  .row__roi{font-size:17px}
+  .row__meta{display:contents}
+  .row__meta span{font-size:13px;color:var(--dim);text-align:right}
+  .head-row{display:grid;grid-template-columns:2.4fr .9fr .8fr .9fr .9fr;gap:10px;
+    font-size:11px;font-weight:800;letter-spacing:.09em;color:var(--mute);padding-bottom:9px;border-bottom:1px solid var(--line)}
+  .head-row span:nth-child(n+2){text-align:right}
+  .row__meta .pfx{display:none}
+}
+@media (max-width:639px){ .head-row{display:none} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="titulo">Arturo · (2035) Especulación</h1>
+    <p class="claim" id="claim"></p>
+    <div class="pills">
+      <span class="pill" id="pill-periodo">—</span>
+      <span class="pill" id="pill-cuenta">—</span>
+      <span class="pill" id="pill-ops">—</span>
+    </div>
+  </header>
+
+  <div class="tabs" id="tabs">
+    <button data-acc="ACTIVE" data-on="1">Active</button>
+    <button data-acc="RETIREMENT">Retirement</button>
+  </div>
+
+  <div id="app"></div>
+
+  <footer>
+    <span class="stamp" id="stamp"></span><br>
+    Resultados reales sobre operaciones cerradas, expresados solo en porcentaje.
+    Rentabilidad pasada no garantiza resultados futuros. Esto no es asesoramiento financiero.
+  </footer>
+</div>
+
+<script>
+/* ===================================================================
+   DASHBOARD PÚBLICO · Arturo (2035) Especulación
+   Se alimenta de snapshot.json: lo genera generar-snapshot.mjs en GitHub Actions
+   con el mismo motor de cálculo que la Plataforma Trading v2.
+   Regla de oro: ni un solo importe en dólares, solo % y ratios.
+   =================================================================== */
+
+let SNAPSHOT=null; /* se carga de snapshot.json, que GitHub Actions recalcula cada día de mercado */
+
+/* ---------- umbrales (mismos que la plataforma) ---------- */
+const TH={winRate:{min:40,good:50},profitFactor:{min:1.5,good:2},rr:{min:1.5,good:2},
+  efi:{min:33.3,good:50},sharpe:{min:1,good:2},sortino:{min:1,good:2},recovery:{min:1,good:3}};
+let DD={warn:5,danger:7,limite:10}; /* se sobrescribe con snapshot.dd */
+const COL={gain:"#0f7a35",loss:"#c92a37",warn:"#96690a",accent:"#1361c9",
+  mute:"#8a95a3",dim:"#54606d",ink:"#111820",line:"#e3e8ee",track:"#dfe5ec"};
+
+/* ---------- formato ---------- */
+const n=(v,d)=>(v==null||!isFinite(v))?"—":v.toFixed(d==null?1:d).replace(".",",");
+const p=(v,d)=>(v==null||!isFinite(v))?"—":n(v,d)+"%";
+const ps=(v,d)=>(v==null||!isFinite(v))?"—":(v>0?"+":"")+n(v,d)+"%";
+const esc=s=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+
+/* ---------- semáforos ---------- */
+function statusThreshold(v,t){return v>=t.good?"gain":v>=t.min?"warn":"loss";}
+function statusDD(v){return v>=DD.danger?"loss":v>=DD.warn?"warn":"gain";}
+const colorOf=s=>s==="gain"?COL.gain:s==="warn"?COL.warn:COL.loss;
+
+function fraccionAnio(){
+  const g=new Date(SNAPSHOT.generado),y=SNAPSHOT.year;
+  const a=new Date(y,0,1),b=new Date(y+1,0,1);
+  return Math.min(1,Math.max(0,(g-a)/(b-a)));
+}
+let ACC=/retirement/i.test(location.hash)?"RETIREMENT":"ACTIVE";
+const D=()=>SNAPSHOT.cuentas[ACC];
+
+/* =================== bloque principal =================== */
+function heroHTML(){
+  const k=D().kpis, obj=D().objetivo;
+  const v=k.rentPct, top=Math.max(k.peakPct||0,v);
+  const ritmo=obj*fraccionAnio();
+  const dom=Math.max(v,top,obj,0.0001)*1.25;
+  const pos=x=>Math.min(100,Math.max(0,x/dom*100));
+  /* semáforo frente al RITMO esperado a esta altura del año (no frente al objetivo de diciembre) */
+  const st=v<0?"loss":v>=ritmo?"gain":v>=ritmo*0.5?"warn":"loss";
+  const c=colorOf(st);
+
+  const cur=k.curDDPct, max=k.maxDDPct;
+  const ddom=Math.max(DD.limite,max)*1.06;
+  const dpos=x=>Math.min(100,Math.max(0,x/ddom*100));
+  const dc=colorOf(statusDD(cur));
+
+  const peakMark = top>v+0.15
+    ? '<div class="mark mark--peak" style="left:'+pos(top)+'%"><i></i>máximo '+ps(top)+'</div>' : "";
+
+  return '<section class="card">'+
+    '<div class="eyebrow">Rentabilidad '+SNAPSHOT.year+'</div>'+
+    '<div class="hero-num mono" style="color:'+c+'">'+ps(v)+'</div>'+
+    '<div class="hero-note">sobre operaciones cerradas · objetivo anual '+obj+'%</div>'+
+
+    '<div class="meter">'+
+      '<div class="meter__head"><span class="meter__lab">Camino al objetivo</span>'+
+      '<span class="meter__val mono" style="color:'+c+'">'+ps(v)+' / '+obj+'%</span></div>'+
+      '<div class="bar">'+
+        '<div class="bar__ghost" style="background:'+c+';left:'+pos(v)+'%" data-w="'+Math.max(0,pos(top)-pos(v))+'"></div>'+
+        '<div class="bar__fill" style="background:'+c+'" data-w="'+pos(v)+'"></div>'+
+      '</div>'+
+      '<div class="marks">'+peakMark+
+        (fraccionAnio()<0.97&&Math.abs(pos(ritmo)-pos(obj))>9&&Math.abs(pos(ritmo)-pos(top))>9?'<div class="mark mark--pace" style="left:'+pos(ritmo)+'%"><i></i>ritmo hoy '+n(ritmo,1)+'%</div>':'')+
+        '<div class="mark mark--key" style="left:'+pos(obj)+'%"><i></i>OBJETIVO '+obj+'%</div>'+
+      '</div>'+
+      '<div class="hero-note">'+(v>=ritmo?'Por delante del ritmo necesario a estas alturas ('+n(ritmo,1)+'%).':'Por detrás del ritmo necesario a estas alturas ('+n(ritmo,1)+'%).')+' '+
+      (top>v+0.15?'Ha cedido '+n(top-v,1)+' puntos desde su mejor momento del año.':'Ahora mismo, en el máximo del año.')+'</div>'+
+    '</div>'+
+
+    '<div class="hr"></div>'+
+
+    '<div class="meter">'+
+      '<div class="meter__head"><span class="meter__lab">Caída desde máximos</span>'+
+      '<span class="meter__val mono" style="color:'+dc+'">'+(cur<0.05?"En máximos":"−"+p(cur,1))+'</span></div>'+
+      '<div class="bar">'+
+        '<div class="bar__zone" style="left:0;width:'+dpos(DD.warn)+'%;background:'+COL.gain+'"></div>'+
+        '<div class="bar__zone" style="left:'+dpos(DD.warn)+'%;width:'+(dpos(DD.danger)-dpos(DD.warn))+'%;background:'+COL.warn+'"></div>'+
+        '<div class="bar__zone" style="left:'+dpos(DD.danger)+'%;right:0;background:'+COL.loss+'"></div>'+
+        '<div class="bar__ghost" style="background:'+COL.loss+';left:0" data-w="'+dpos(max)+'"></div>'+
+        '<div class="bar__fill" style="background:'+dc+'" data-w="'+dpos(cur)+'"></div>'+
+      '</div>'+
+      '<div class="marks">'+
+        '<div class="mark mark--peak" style="left:'+dpos(max)+'%"><i></i>peor del año −'+p(max,1)+'</div>'+
+        (Math.abs(dpos(DD.warn)-dpos(max))>11?'<div class="mark" style="left:'+dpos(DD.warn)+'%"><i></i>'+DD.warn+'%</div>':'')+
+        (Math.abs(dpos(DD.danger)-dpos(max))>11?'<div class="mark" style="left:'+dpos(DD.danger)+'%"><i></i>'+DD.danger+'%</div>':'')+
+        '<div class="mark mark--key" style="left:'+dpos(DD.limite)+'%"><i></i>LÍMITE '+DD.limite+'%</div>'+
+      '</div>'+
+      '<div class="hero-note">El sistema tiene un tope autoimpuesto del '+DD.limite+'%: si se alcanza, se reduce riesgo.</div>'+
+    '</div>'+
+  '</section>';
+}
+
+/* =================== rejilla de métricas =================== */
+function kpiHTML(){
+  const k=D().kpis;
+  const fx1=v=>n(v,1), fxX=v=>n(v,1)+"x", fxP=v=>n(v,0)+"%";
+  const T=[
+    {l:"Win Rate",v:p(k.winRate,0),raw:k.winRate,t:TH.winRate,f:fxP},
+    {l:"Profit Factor",v:n(k.profitFactor,2),raw:k.profitFactor,t:TH.profitFactor,f:fxX},
+    {l:"Ratio R:R",v:n(k.rr,2),raw:k.rr,t:TH.rr,f:fx1},
+    {l:"Eficiencia",v:p(k.efi,0),raw:k.efi,t:TH.efi,f:fxP},
+    {l:"Sharpe",v:n(k.sharpe,2),raw:k.sharpe,t:TH.sharpe,f:fx1},
+    {l:"Sortino",v:n(k.sortino,2),raw:k.sortino,t:TH.sortino,f:fx1},
+    {l:"Recovery Factor",v:n(k.recovery,2)+"x",raw:k.recovery,t:TH.recovery,f:fxX},
+    {l:"ROI medio",v:ps(k.roiMedio),c:k.roiMedio>=0?COL.gain:COL.loss,cap:"por operación cerrada"},
+    {l:"Ganancia media",v:ps(k.avgGainPct),c:COL.gain,cap:"ROI medio de las ganadoras"},
+    {l:"Pérdida media",v:ps(k.avgLossPct),c:COL.loss,cap:"ROI medio de las perdedoras"},
+    {l:"Mediana días en trade",v:n(k.medianaDias,0)+" d",c:COL.ink,cap:"duración típica"},
+    {l:"Racha máx. gan. / perd.",v:k.streakWins+" / "+k.streakLosses,c:COL.ink,cap:"días consecutivos"}
+  ];
+  return '<section class="card"><div class="eyebrow">Calidad del sistema</div>'+
+    '<h2 style="margin:4px 0 16px">Métricas del año</h2>'+
+    '<div class="grid">'+T.map(m=>{
+      let bar="",col=m.c||COL.ink;
+      if(m.t){
+        const st=statusThreshold(m.raw,m.t);col=colorOf(st);
+        const dom=Math.max(m.raw,m.t.good,0.0001)*1.2;
+        const pc=x=>Math.min(100,Math.max(0,x/dom*100));
+        bar='<div class="kpi__bar">'+
+              '<div class="kpi__fill" style="background:'+col+'" data-w="'+pc(m.raw)+'"></div>'+
+              '<div class="kpi__tick" style="left:'+pc(m.t.min)+'%"></div>'+
+              '<div class="kpi__tick" style="left:'+pc(m.t.good)+'%"></div>'+
+            '</div>'+
+            '<div class="kpi__scale">'+(pc(m.t.good)-pc(m.t.min)>14?'<span style="left:'+pc(m.t.min)+'%">'+m.f(m.t.min)+'</span>':'')+
+            '<span style="left:'+pc(m.t.good)+'%">'+m.f(m.t.good)+'</span></div>';
+      }else{
+        bar='<div class="kpi__cap">'+esc(m.cap)+'</div>';
+      }
+      return '<div class="kpi"><div class="kpi__lab">'+esc(m.l)+'</div>'+
+             '<div class="kpi__val mono" style="color:'+col+'">'+m.v+'</div>'+bar+'</div>';
+    }).join("")+'</div></section>';
+}
+
+/* =================== gráfico =================== */
+function chartSVG(width){
+  const d=D(), cur=d.curva, spy=SNAPSHOT.spy;
+  const small=width<560;
+  const W=width, H=small?250:300, DDH=small?70:86;
+  const padL=small?40:52, padR=8, padT=14, padB=24, gap=small?26:32;
+  const TOT=H+gap+DDH+22;
+  const anchor=SNAPSHOT.year+"-01-01";
+
+  const eq=[{d:anchor,v:0}];
+  for(let i=0;i<cur.d.length;i++)eq.push({d:cur.d[i],v:cur.v[i]});
+  const sp=[];
+  if(spy&&spy.d)for(let i=0;i<spy.d.length;i++)sp.push({d:spy.d[i],v:spy.v[i]});
+
+  const all=eq.concat(sp);
+  const xs=all.map(q=>Date.parse(q.d)), ys=all.map(q=>q.v).concat([0]);
+  let x0=Math.min.apply(null,xs), x1=Math.max.apply(null,xs); if(x1===x0)x1=x0+864e5;
+  let y0=Math.min.apply(null,ys), y1=Math.max.apply(null,ys);
+  const pad=(y1-y0)*0.14||1; y0-=pad; y1+=pad;
+  const X=t=>padL+(Date.parse(t)-x0)/(x1-x0)*(W-padL-padR);
+  const Y=v=>padT+(1-(v-y0)/(y1-y0))*(H-padT-padB);
+  const path=a=>a.map((q,i)=>(i?"L":"M")+X(q.d).toFixed(1)+" "+Y(q.v).toFixed(1)).join(" ");
+  const fs=small?10:11.5;
+  let s="";
+
+  /* rejilla */
+  [y1-pad,(y0+y1)/2,y0+pad].forEach(v=>{
+    s+='<line x1="'+padL+'" y1="'+Y(v).toFixed(1)+'" x2="'+(W-padR)+'" y2="'+Y(v).toFixed(1)+'" stroke="'+COL.line+'"/>'+
+       '<text x="'+(padL-7)+'" y="'+(Y(v)+4).toFixed(1)+'" font-size="'+fs+'" fill="'+COL.mute+'" text-anchor="end">'+ps(v)+'</text>';
+  });
+  s+='<line x1="'+padL+'" y1="'+Y(0).toFixed(1)+'" x2="'+(W-padR)+'" y2="'+Y(0).toFixed(1)+'" stroke="'+COL.mute+'" stroke-dasharray="4 4" opacity=".55"/>';
+
+  /* meses */
+  const MN=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+  const st=new Date(x0); let cu=new Date(st.getFullYear(),st.getMonth()+1,1); const ms=[];
+  while(cu.getTime()<=x1){ms.push(new Date(cu));cu=new Date(cu.getFullYear(),cu.getMonth()+1,1);}
+  const stride=ms.length>8?(small?3:2):1;
+  const ddTop=H+gap, ddBot=ddTop+DDH;
+  ms.forEach((m,i)=>{
+    const x=padL+(m.getTime()-x0)/(x1-x0)*(W-padL-padR);
+    if(x<=padL+3||x>=W-padR-3)return;
+    s+='<line x1="'+x.toFixed(1)+'" y1="'+padT+'" x2="'+x.toFixed(1)+'" y2="'+ddBot+'" stroke="'+COL.line+'" stroke-dasharray="2 4"/>';
+    if(i%stride===0)s+='<text x="'+x.toFixed(1)+'" y="'+(H-4)+'" font-size="'+fs+'" fill="'+COL.mute+'" text-anchor="middle">'+MN[m.getMonth()]+'</text>';
+  });
+
+  /* curva */
+  const pe=path(eq);
+  s+='<path d="'+pe+" L"+X(eq[eq.length-1].d).toFixed(1)+" "+Y(y0).toFixed(1)+" L"+X(eq[0].d).toFixed(1)+" "+Y(y0).toFixed(1)+' Z" fill="'+COL.accent+'" opacity=".10"/>';
+  if(sp.length>1)s+='<path d="'+path(sp)+'" fill="none" stroke="'+COL.mute+'" stroke-width="1.8" stroke-dasharray="5 4"/>';
+  s+='<path d="'+pe+'" fill="none" stroke="'+COL.accent+'" stroke-width="2.4" stroke-linejoin="round" class="draw"/>';
+  const last=eq[eq.length-1];
+  s+='<circle cx="'+X(last.d).toFixed(1)+'" cy="'+Y(last.v).toFixed(1)+'" r="4.5" fill="'+COL.accent+'" stroke="#fff" stroke-width="2"/>';
+
+  /* panel de caída */
+  let peak=-Infinity; const dd=eq.map(q=>{if(q.v>peak)peak=q.v;return {d:q.d,v:q.v-peak};});
+  let mn=Math.min.apply(null,dd.map(q=>q.v)); if(mn>=0)mn=-1;
+  const Yd=v=>ddTop+(0-v)/(0-mn)*(ddBot-ddTop);
+  const pd=dd.map((q,i)=>(i?"L":"M")+X(q.d).toFixed(1)+" "+Yd(q.v).toFixed(1)).join(" ");
+  s+='<text x="'+padL+'" y="'+(ddTop-8)+'" font-size="'+fs+'" fill="'+COL.mute+'">Caída desde máximos</text>';
+  s+='<line x1="'+padL+'" y1="'+Yd(0).toFixed(1)+'" x2="'+(W-padR)+'" y2="'+Yd(0).toFixed(1)+'" stroke="'+COL.line+'"/>';
+  s+='<text x="'+(padL-7)+'" y="'+(Yd(0)+4).toFixed(1)+'" font-size="'+fs+'" fill="'+COL.mute+'" text-anchor="end">0%</text>';
+  s+='<text x="'+(padL-7)+'" y="'+(ddBot+4).toFixed(1)+'" font-size="'+fs+'" fill="'+COL.loss+'" text-anchor="end">'+n(mn,1)+'%</text>';
+  s+='<path d="'+pd+" L"+X(dd[dd.length-1].d).toFixed(1)+" "+Yd(0).toFixed(1)+" L"+X(dd[0].d).toFixed(1)+" "+Yd(0).toFixed(1)+' Z" fill="'+COL.loss+'" opacity=".12"/>';
+  s+='<path d="'+pd+'" fill="none" stroke="'+COL.loss+'" stroke-width="1.6"/>';
+
+  return '<svg viewBox="0 0 '+W+' '+TOT+'" width="'+W+'" height="'+TOT+'" xmlns="http://www.w3.org/2000/svg">'+s+'</svg>';
+}
+function chartHTML(){
+  const spyPct=SNAPSHOT.spy?SNAPSHOT.spy.pct:null;
+  const diff=spyPct==null?null:D().kpis.rentPct-spyPct;
+  const vs=spyPct==null?"":'<div class="sub" style="margin-top:10px">Frente al S&amp;P 500 ('+ps(spyPct)+
+    ') la diferencia es de <b style="color:'+(diff>=0?COL.gain:COL.loss)+'">'+(diff>0?"+":"")+n(diff,1)+' puntos</b>.</div>';
+  return '<section class="card"><div class="eyebrow">Evolución</div>'+
+    '<h2 style="margin:4px 0 2px">Curva de resultados</h2>'+
+    '<div class="sub">Rentabilidad acumulada sobre operaciones cerradas. El eje vertical es porcentaje, nunca importes.</div>'+
+    '<div id="chart" style="margin-top:14px"></div>'+
+    '<div class="legend"><span><i style="background:'+COL.accent+'"></i>Mi cuenta</span>'+
+    '<span><i style="background:'+COL.mute+'"></i>S&amp;P 500</span>'+
+    '<span><i style="background:'+COL.loss+'"></i>Caída desde máximos</span></div>'+vs+'</section>';
+}
+
+/* =================== listas =================== */
+function rowsHTML(list,kind){
+  if(!list.length)return '<div class="empty">'+(kind==="open"
+    ? "Ninguna posición abierta en este momento."
+    : "Ninguna operación cerrada en los últimos "+SNAPSHOT.diasCerradas+" días.")+'</div>';
+  const lastLab=kind==="open"?"% CUENTA":"% EFI";
+  const head='<div class="head-row"><span>TICKER · SECTOR</span><span>ROI</span><span>DÍAS</span><span>ALPHA</span><span>'+lastLab+'</span></div>';
+  const body=list.map(r=>{
+    const roiC=r.roi==null?COL.mute:r.roi>=0?COL.gain:COL.loss;
+    const aC=r.a==null?COL.mute:r.a>=0?COL.gain:COL.loss;
+    const lastV=kind==="open"?(r.c==null?"—":p(r.c,1)):(r.e==null?"—":p(r.e,0));
+    return '<div class="row">'+
+      '<div><div class="row__t mono">'+esc(r.t)+'</div><div class="row__s">'+([esc(r.s||""),r.f?fechaCorta(r.f):""].filter(Boolean).join(" · ")||"—")+'</div></div>'+
+      '<div class="row__roi mono" style="color:'+roiC+'">'+ps(r.roi)+'</div>'+
+      '<div class="row__meta">'+
+        '<span class="mono">'+(r.d==null?"—":r.d+" d")+'</span>'+
+        '<span class="mono" style="color:'+aC+'"><span class="pfx">alpha </span>'+ps(r.a,0)+'</span>'+
+        '<span class="mono">'+(kind==="open"?'<span class="pfx">cuenta </span>':'<span class="pfx">EFI </span>')+lastV+'</span>'+
+      '</div></div>';
+  }).join("");
+  return head+'<div class="rows">'+body+'</div>';
+}
+function fechaCorta(iso){const p=iso.split("-");return new Date(+p[0],+p[1]-1,+p[2]).toLocaleDateString("es-ES",{day:"numeric",month:"short"});}
+function listsHTML(){
+  const d=D();
+  const desde=new Date(new Date(SNAPSHOT.generado).getTime()-SNAPSHOT.diasCerradas*864e5).toISOString().slice(0,10);
+  const enSemana=d.cerradas.filter(r=>r.f&&r.f>=desde).length;
+  const subC=enSemana===d.cerradas.length
+    ? esc(d.rango||"")+' · % EFI mide cuánto del recorrido se capturó'
+    : (enSemana?enSemana+' en los últimos '+SNAPSHOT.diasCerradas+' días y las anteriores más recientes':'Sin cierres en los últimos '+SNAPSHOT.diasCerradas+' días: estas son las más recientes')+' · % EFI mide cuánto del recorrido se capturó';
+  return '<section class="card"><div class="eyebrow">Ahora mismo</div>'+
+    '<h2 style="margin:4px 0 2px">Posiciones abiertas</h2>'+
+    '<div class="sub">'+(d.abiertas.length?p(d.invertido,1)+' de la cuenta invertido · ROI y alpha no realizados':'Toda la cuenta en liquidez')+'</div>'+
+    rowsHTML(d.abiertas,"open")+'</section>'+
+  '<section class="card"><div class="eyebrow">'+(enSemana===d.cerradas.length?'Última semana':'Últimos cierres')+'</div>'+
+    '<h2 style="margin:4px 0 2px">Posiciones cerradas</h2>'+
+    '<div class="sub">'+subC+'</div>'+
+    rowsHTML(d.cerradas,"closed")+'</section>';
+}
+
+/* =================== pintado =================== */
+function fmtFecha(iso,conHora){
+  const dt=new Date(iso);
+  const o={day:"numeric",month:"long",year:"numeric"};
+  return dt.toLocaleDateString("es-ES",o)+(conHora?(" · "+dt.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})):"");
+}
+function render(){
+  const d=D();
+  document.getElementById("titulo").textContent=SNAPSHOT.titulo||"Arturo · (2035) Especulación";
+  document.getElementById("claim").textContent=d.claim||"";
+  document.getElementById("pill-periodo").textContent="AÑO "+SNAPSHOT.year+" · del 1 de enero al "+
+    new Date(SNAPSHOT.generado).toLocaleDateString("es-ES",{day:"numeric",month:"long"});
+  const pc=document.getElementById("pill-cuenta");
+  pc.textContent="CUENTA "+d.label;
+  pc.className="pill "+(ACC==="ACTIVE"?"pill--act":"pill--ret");
+  document.getElementById("pill-ops").textContent=d.kpis.operaciones+" operaciones cerradas";
+  document.getElementById("stamp").textContent="Datos actualizados a "+fmtFecha(SNAPSHOT.generado,true);
+
+  const dias=(Date.now()-new Date(SNAPSHOT.generado))/864e5;
+  const aviso=dias>4?'<div class="aviso">Estos datos son del '+fmtFecha(SNAPSHOT.generado)+'. La actualización automática lleva '+Math.floor(dias)+' días sin ejecutarse.</div>':'';
+  document.getElementById("app").innerHTML=aviso+heroHTML()+kpiHTML()+chartHTML()+listsHTML();
+  drawChart();
+  requestAnimationFrame(()=>requestAnimationFrame(animate));
+}
+function drawChart(){
+  const host=document.getElementById("chart");if(!host)return;
+  const w=Math.max(280,Math.round(host.clientWidth||host.parentElement.clientWidth-52));
+  host.innerHTML=chartSVG(w);
+}
+function animate(){
+  document.querySelectorAll("[data-w]").forEach(el=>{el.style.width=el.getAttribute("data-w")+"%";});
+}
+document.getElementById("tabs").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-acc]");if(!b)return;
+  document.querySelectorAll("#tabs button").forEach(x=>x.removeAttribute("data-on"));
+  b.setAttribute("data-on","1");
+  ACC=b.getAttribute("data-acc");
+  history.replaceState(null,"","#"+ACC.toLowerCase());
+  render();
+});
+let rt;window.addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(drawChart,180);});
+
+function cargaFallida(msg){
+  document.getElementById("app").innerHTML='<section class="card"><h2>Datos no disponibles</h2>'+
+    '<div class="sub" style="margin-top:8px">No se ha podido cargar el último resumen ('+esc(msg)+'). Prueba a recargar en unos minutos.</div></section>';
+}
+document.querySelectorAll("#tabs button").forEach(x=>{if(x.getAttribute("data-acc")===ACC)x.setAttribute("data-on","1");else x.removeAttribute("data-on");});
+fetch("snapshot.json?v="+Date.now(),{cache:"no-store"})
+  .then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json();})
+  .then(j=>{SNAPSHOT=j;if(j.dd)DD={warn:j.dd.aviso,danger:j.dd.peligro,limite:j.dd.limite};render();})
+  .catch(e=>cargaFallida(e.message));
+</script>
+</body>
+</html>

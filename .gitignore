@@ -1,0 +1,5 @@
+privado/
+cache/
+_site/
+node_modules/
+*.log
