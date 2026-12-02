@@ -58,5 +58,9 @@ jobs:
         with:
           path: _site
 
+      # El artefacto tarda unos segundos en ser visible para deploy-pages («Found 0 artifact(s)» si se lanza al instante)
+      - name: Esperar a que el artefacto esté disponible
+        run: sleep 20
+
       - id: deploy
         uses: actions/deploy-pages@v5
