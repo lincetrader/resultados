@@ -113,11 +113,19 @@ function cerradas(pos,acc,cap,sec,hoy){
 /* ---------- principal ---------- */
 const hoy=new Date();const year=hoy.getFullYear();
 CFG.excluir.forEach(ref=>EXCLUDE.add({ref}));
-const tP=await texto(CFG.sources.POSITIONS.url,process.env.POSITIONS_FILE,"POSITIONS");
-let tS="";try{tS=await texto(CFG.sources.SPY.url,process.env.SPY_FILE,"SPY");}catch(e){console.log(e.message);}
-const positions=SHEETS.normalizePositions(SHEETS.parseCSV(tP));
-const spyRows=tS?SHEETS.normalizeSPY(SHEETS.parseCSV(tS)):[];
-if(positions.length<20)throw new Error("POSITIONS con "+positions.length+" filas: algo falla, no se publica");
+/* Google a veces responde 200 con una página que no es el CSV (visto el 15/12/2026: SPY con 0 cierres). Se valida
+   lo descargado y se reintenta; si sigue mal, el job falla y la web conserva los últimos datos buenos. */
+async function cargar(url,file,label,parse,min){
+  for(let i=1;i<=3;i++){
+    const rows=parse(await texto(url,file,label));
+    if(rows.length>=min)return rows;
+    console.log(label+": descarga sin datos válidos ("+rows.length+" filas), intento "+i);
+    if(file)break;await new Promise(s=>setTimeout(s,8000*i));
+  }
+  throw new Error(label+": sin datos válidos tras varios intentos; no se publica");
+}
+const positions=await cargar(CFG.sources.POSITIONS.url,process.env.POSITIONS_FILE,"POSITIONS",t=>SHEETS.normalizePositions(SHEETS.parseCSV(t)),20);
+const spyRows=await cargar(CFG.sources.SPY.url,process.env.SPY_FILE,"SPY",t=>SHEETS.normalizeSPY(SHEETS.parseCSV(t)),20);
 
 const desde=iso(new Date(hoy.getTime()-LISTA.diasCerradas*864e5));
 const tks=[...new Set(positions.filter(p=>p.subject===SUBJECT&&p.ticker&&(p.state===CFG.states.open||(p.dateCloseIso&&p.dateCloseIso>=desde))).map(p=>p.ticker))];
