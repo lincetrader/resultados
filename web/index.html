@@ -19,6 +19,7 @@
   --gain:#0f7a35; --loss:#c92a37; --warn:#96690a; --accent:#1361c9;
   --act:#8b2020; --act-bg:#f7eaea; --act-bd:#e6cccc;
   --ret:#0d7a4e; --ret-bg:#e6f5ee; --ret-bd:#c6e6d7;
+  --nex:#4338a8; --nex-bg:#eceafb; --nex-bd:#d3cff3;
   --r:16px; --shadow:0 1px 2px rgba(17,24,32,.05), 0 8px 24px -12px rgba(17,24,32,.18);
 }
 *{box-sizing:border-box;margin:0;padding:0}
@@ -42,6 +43,7 @@ h1{font-size:clamp(26px,7vw,40px);line-height:1.12;letter-spacing:-.02em;font-we
 }
 .pill--act{background:var(--act-bg);color:var(--act);border-color:var(--act-bd)}
 .pill--ret{background:var(--ret-bg);color:var(--ret);border-color:var(--ret-bd)}
+.pill--nex{background:var(--nex-bg);color:var(--nex);border-color:var(--nex-bd)}
 
 /* ---------- pestañas ---------- */
 .tabs{display:flex;gap:6px;margin:18px 0 16px;background:#e9edf2;padding:5px;border-radius:12px;border:1px solid var(--line)}
@@ -51,6 +53,8 @@ h1{font-size:clamp(26px,7vw,40px);line-height:1.12;letter-spacing:-.02em;font-we
 }
 .tabs button[data-on="1"][data-acc="ACTIVE"]{background:var(--act);color:#fff;box-shadow:var(--shadow)}
 .tabs button[data-on="1"][data-acc="RETIREMENT"]{background:var(--ret);color:#fff;box-shadow:var(--shadow)}
+.tabs button[data-on="1"][data-acc="AUTONEXUS"]{background:var(--nex);color:#fff;box-shadow:var(--shadow)}
+.tabs button[hidden]{display:none}
 
 /* ---------- tarjetas ---------- */
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:20px;margin-bottom:14px}
@@ -125,6 +129,7 @@ footer{color:var(--mute);font-size:11.5px;line-height:1.6;text-align:center;marg
   .head-row{display:grid;grid-template-columns:2.4fr .9fr .8fr .9fr .9fr;gap:10px;
     font-size:11px;font-weight:800;letter-spacing:.09em;color:var(--mute);padding-bottom:9px;border-bottom:1px solid var(--line)}
   .head-row span:nth-child(n+2){text-align:right}
+  .rows--6 .row,.head-row.head-row--6{grid-template-columns:2.2fr .9fr .7fr .8fr .9fr .8fr}
   .row__meta .pfx{display:none}
 }
 @media (max-width:639px){ .head-row{display:none} }
@@ -145,6 +150,7 @@ footer{color:var(--mute);font-size:11.5px;line-height:1.6;text-align:center;marg
   <div class="tabs" id="tabs">
     <button data-acc="ACTIVE" data-on="1">Active</button>
     <button data-acc="RETIREMENT">Retirement</button>
+    <button data-acc="AUTONEXUS" hidden>🤖 Bot AutoNexus</button>
   </div>
 
   <div id="app"></div>
@@ -189,7 +195,7 @@ function fraccionAnio(){
   const a=new Date(y,0,1),b=new Date(y+1,0,1);
   return Math.min(1,Math.max(0,(g-a)/(b-a)));
 }
-let ACC=/retirement/i.test(location.hash)?"RETIREMENT":"ACTIVE";
+let ACC=/autonexus/i.test(location.hash)?"AUTONEXUS":/retirement/i.test(location.hash)?"RETIREMENT":"ACTIVE";
 const D=()=>SNAPSHOT.cuentas[ACC];
 
 /* =================== bloque principal =================== */
@@ -381,22 +387,23 @@ function rowsHTML(list,kind){
   if(!list.length)return '<div class="empty">'+(kind==="open"
     ? "Ninguna posición abierta en este momento."
     : "Ninguna operación cerrada en los últimos "+SNAPSHOT.diasCerradas+" días.")+'</div>';
-  const lastLab=kind==="open"?"% CUENTA":"% EFI";
-  const head='<div class="head-row"><span>TICKER · SECTOR</span><span>ROI</span><span>DÍAS</span><span>ALPHA</span><span>'+lastLab+'</span></div>';
+  /* abiertas: % CUENTA = peso actual · cerradas: % CUENTA = lo máximo que llegó a pesar (Max Exposure) + % EFI */
+  const six=kind!=="open";
+  const head='<div class="head-row'+(six?' head-row--6':'')+'"><span>TICKER · SECTOR</span><span>ROI</span><span>DÍAS</span><span>ALPHA</span><span>% CUENTA</span>'+(six?'<span>% EFI</span>':'')+'</div>';
   const body=list.map(r=>{
     const roiC=r.roi==null?COL.mute:r.roi>=0?COL.gain:COL.loss;
     const aC=r.a==null?COL.mute:r.a>=0?COL.gain:COL.loss;
-    const lastV=kind==="open"?(r.c==null?"—":p(r.c,1)):(r.e==null?"—":p(r.e,0));
     return '<div class="row">'+
       '<div><div class="row__t mono">'+esc(r.t)+'</div><div class="row__s">'+([esc(r.s||""),r.f?fechaCorta(r.f):""].filter(Boolean).join(" · ")||"—")+'</div></div>'+
       '<div class="row__roi mono" style="color:'+roiC+'">'+ps(r.roi)+'</div>'+
       '<div class="row__meta">'+
         '<span class="mono">'+(r.d==null?"—":r.d+" d")+'</span>'+
         '<span class="mono" style="color:'+aC+'"><span class="pfx">alpha </span>'+ps(r.a,0)+'</span>'+
-        '<span class="mono">'+(kind==="open"?'<span class="pfx">cuenta </span>':'<span class="pfx">EFI </span>')+lastV+'</span>'+
+        '<span class="mono"><span class="pfx">cuenta </span>'+(r.c==null?"—":p(r.c,1))+'</span>'+
+        (six?'<span class="mono"><span class="pfx">EFI </span>'+(r.e==null?"—":p(r.e,0))+'</span>':'')+
       '</div></div>';
   }).join("");
-  return head+'<div class="rows">'+body+'</div>';
+  return head+'<div class="rows'+(six?' rows--6':'')+'">'+body+'</div>';
 }
 function fechaCorta(iso){const p=iso.split("-");return new Date(+p[0],+p[1]-1,+p[2]).toLocaleDateString("es-ES",{day:"numeric",month:"short"});}
 function listsHTML(){
@@ -404,8 +411,8 @@ function listsHTML(){
   const desde=new Date(new Date(SNAPSHOT.generado).getTime()-SNAPSHOT.diasCerradas*864e5).toISOString().slice(0,10);
   const enSemana=d.cerradas.filter(r=>r.f&&r.f>=desde).length;
   const subC=enSemana===d.cerradas.length
-    ? esc(d.rango||"")+' · % EFI mide cuánto del recorrido se capturó'
-    : (enSemana?enSemana+' en los últimos '+SNAPSHOT.diasCerradas+' días y las anteriores más recientes':'Sin cierres en los últimos '+SNAPSHOT.diasCerradas+' días: estas son las más recientes')+' · % EFI mide cuánto del recorrido se capturó';
+    ? esc(d.rango||"")+' · % cuenta = peso máximo que tuvo · % EFI = cuánto del recorrido se capturó'
+    : (enSemana?enSemana+' en los últimos '+SNAPSHOT.diasCerradas+' días y las anteriores más recientes':'Sin cierres en los últimos '+SNAPSHOT.diasCerradas+' días: estas son las más recientes')+' · % cuenta = peso máximo que tuvo · % EFI = cuánto del recorrido se capturó';
   return '<section class="card"><div class="eyebrow">Ahora mismo</div>'+
     '<h2 style="margin:4px 0 2px">Posiciones abiertas</h2>'+
     '<div class="sub">'+(d.abiertas.length?p(d.invertido,1)+' de la cuenta invertido · ROI y alpha no realizados':'Toda la cuenta en liquidez')+'</div>'+
@@ -429,8 +436,8 @@ function render(){
   document.getElementById("pill-periodo").textContent="AÑO "+SNAPSHOT.year+" · del 1 de enero al "+
     new Date(SNAPSHOT.generado).toLocaleDateString("es-ES",{day:"numeric",month:"long"});
   const pc=document.getElementById("pill-cuenta");
-  pc.textContent="CUENTA "+d.label;
-  pc.className="pill "+(ACC==="ACTIVE"?"pill--act":"pill--ret");
+  pc.textContent=(d.bot?"":"CUENTA ")+d.label;
+  pc.className="pill "+(ACC==="ACTIVE"?"pill--act":ACC==="AUTONEXUS"?"pill--nex":"pill--ret");
   document.getElementById("pill-ops").textContent=d.kpis.operaciones+" operaciones cerradas";
   document.getElementById("stamp").textContent="Datos actualizados a "+fmtFecha(SNAPSHOT.generado,true);
 
@@ -465,7 +472,9 @@ function cargaFallida(msg){
 document.querySelectorAll("#tabs button").forEach(x=>{if(x.getAttribute("data-acc")===ACC)x.setAttribute("data-on","1");else x.removeAttribute("data-on");});
 fetch("snapshot.json?v="+Date.now(),{cache:"no-store"})
   .then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json();})
-  .then(j=>{SNAPSHOT=j;if(j.dd)DD={warn:j.dd.aviso,danger:j.dd.peligro,limite:j.dd.limite};render();})
+  .then(j=>{SNAPSHOT=j;
+    const nb=document.querySelector('#tabs button[data-acc="AUTONEXUS"]');if(j.cuentas.AUTONEXUS)nb.removeAttribute("hidden");else if(ACC==="AUTONEXUS")ACC="ACTIVE";
+    document.querySelectorAll("#tabs button").forEach(x=>{if(x.getAttribute("data-acc")===ACC)x.setAttribute("data-on","1");else x.removeAttribute("data-on");});if(j.dd)DD={warn:j.dd.aviso,danger:j.dd.peligro,limite:j.dd.limite};render();})
   .catch(e=>cargaFallida(e.message));
 </script>
 </body>

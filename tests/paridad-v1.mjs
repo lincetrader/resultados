@@ -16,7 +16,9 @@ const V=ctx.__v1;const snap=JSON.parse(fs.readFileSync(snapF,"utf8"));
 const P=V.normalizePositions(V.parseCSV(fs.readFileSync(posF,"utf8")));const S=V.normalizeSPY(V.parseCSV(fs.readFileSync(spyF,"utf8")));
 let fallos=0,ok=0;const eq=(a,b,lab)=>{const d=(a==null&&b==null)?0:Math.abs((a??NaN)-(b??NaN));if(!(d<=1e-3)){fallos++;console.log("✗",lab,"v1:",a,"v2:",b);}else ok++;};
 const r3=x=>(x==null||!isFinite(x))?null:Math.round(x*1000)/1000;
-for(const acc of ["ACTIVE","RETIREMENT"]){
+/* Solo ACTIVE: desde el 16/12/2026 la web parte RETIREMENT en Retirement (sin AUTOTRADING ni HOLD) y Bot AutoNexus,
+   que Compartir.html no tiene. Las métricas de ambas salen del mismo METRICS validado. */
+for(const acc of ["ACTIVE"]){
   V.setAccount(acc);const m=V.computeMetrics(P,snap.year);const s=snap.cuentas[acc];
   for(const k of Object.keys(s.kpis))eq(r3(m[k]),s.kpis[k],acc+" kpi "+k);
   eq(m.isoDates.length,s.curva.d.length,acc+" curva puntos");

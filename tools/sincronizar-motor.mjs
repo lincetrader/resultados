@@ -43,7 +43,8 @@ function privada(){
 const P=privada();
 export const CFG={...PUB,
   sources:{POSITIONS:{...PUB.sources.POSITIONS,url:P.positions},SPY:{...PUB.sources.SPY,url:P.spy||""}},
-  capitalBase:{ACTIVE:Number(P.capital.ACTIVE),RETIREMENT:Number(P.capital.RETIREMENT),TOTAL:Number(P.capital.ACTIVE)+Number(P.capital.RETIREMENT)},
+  /* Todas las claves de capital que traiga el secret (ACTIVE, RETIREMENT, AUTONEXUS…); TOTAL = ACTIVE + RETIREMENT como en la v2 */
+  capitalBase:{...Object.fromEntries(Object.entries(P.capital).map(([k,v])=>[k,Number(v)])),TOTAL:Number(P.capital.ACTIVE)+Number(P.capital.RETIREMENT)},
   excluir:Array.isArray(P.excluir)?P.excluir.map(String):[]};
 `;
 fs.writeFileSync(path.join(OUT,"config.js"),cfg);
