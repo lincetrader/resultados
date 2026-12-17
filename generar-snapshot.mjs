@@ -18,18 +18,21 @@ const SUBJECT="ART";
    en CONFIG_PRIVADA.capital[clave]. Retirement = todo RETIREMENT salvo AUTOTRADING (el bot) y HOLD (largo plazo).
    AutoNexus = subcuenta AUTOTRADING (el bot Nexus Equities de Tradeknowlogy); el criterio es la subcuenta, no la
    etiqueta #Fuente: Auto-Nexus, porque hay operaciones del bot sin etiquetar. */
+/* 17/12/2026: el bot vuelve a Retirement (sin pestaña propia). Sus filas llevan b:1 (icono 🤖 en la web) y Retirement
+   trae «partes» (sin bot / bot) para la casilla «Ver AutoNexus por separado». Métricas: siempre conjuntas. */
+const PRIMER_ANIO=2026;  /* primer año del desplegable; se calculan todos hasta el actual en cada ejecución */
+const BOT={sub:"AUTOTRADING",clave:"AUTONEXUS",nombre:"AutoNexus",objetivo:10,
+  claim:"bot automático (Nexus Equities de Tradeknowlogy) que opera dentro de esta cuenta"};
+const esBot=p=>p.subaccount===BOT.sub;
 const CUENTAS={
-  ACTIVE:{label:"ACTIVE",cuenta:"ACTIVE",subcuentas:null,objetivo:null,
+  ACTIVE:{label:"ACTIVE",cuenta:"ACTIVE",sinSubcuentas:[],
     claim:"Metodología: Growth Investing + Momentum aplicados a swing trading"},
-  RETIREMENT:{label:"RETIREMENT",cuenta:"RETIREMENT",sinSubcuentas:["AUTOTRADING","HOLD"],objetivo:null,
-    claim:"Metodología: núcleo de ETFs por tendencia + swing trading en ETFs sectoriales y Mega Caps + venta de primas"},
-  AUTONEXUS:{label:"BOT · AUTONEXUS",cuenta:"RETIREMENT",subcuentas:["AUTOTRADING"],objetivo:10,bot:true,
-    claim:"Bot automático (Nexus Equities de Tradeknowlogy): estrategias long/short sobre ETFs sectoriales, sin apalancamiento y con baja correlación con el mercado"}
+  RETIREMENT:{label:"RETIREMENT",cuenta:"RETIREMENT",sinSubcuentas:["HOLD"],conBot:true,
+    claim:"Metodología: núcleo de ETFs por tendencia + swing trading en ETFs sectoriales y Mega Caps + venta de primas + bot automático"}
 };
-const enPestana=(p,c)=>p.account===c.cuenta&&(!c.subcuentas||c.subcuentas.includes(p.subaccount))&&!(c.sinSubcuentas||[]).includes(p.subaccount);
-const LISTA={estrategia:"EQUITIES",sinTickers:["SGOV"],sinSubcuentas:["INCOME","HOLD"],diasCerradas:7,minCerradas:5};
-/* Cerradas: las de los últimos 7 días y, si son menos de 5, se completa con las más recientes (así la lista no sale vacía
-   en semanas sin cierres). Cada fila lleva su fecha de cierre. */
+const enPestana=(p,c)=>p.account===c.cuenta&&!c.sinSubcuentas.includes(p.subaccount);
+const LISTA={estrategia:"EQUITIES",sinTickers:["SGOV"],sinSubcuentas:["INCOME","HOLD"],visibles:10};
+/* Cerradas: todas las del año, de la más reciente a la más antigua; la web enseña las 10 primeras y un botón «Ver todas». */
 /* Sectores de ETF (hoja SECTORES de la Bitácora; mismo mapa que Compartir.html). Yahoo no da sector a los ETF. */
 const ETF={"XLB":"Basic Materials","SPY":"Large Cap","XLI":"Industrials","XLU":"Utilities","TLT":"Bond","XLY":"Consumer Cyclical",
   "XLK":"Technology","XLV":"Healthcare","XLP":"Consumer Defensive","XLC":"Communication Services","IWM":"Small Cap","XLF":"Financial",
@@ -95,19 +98,23 @@ function filtroBase(p,acc){
 function abiertas(pos,acc,cap,sec,hoy){
   const l=pos.filter(p=>p.state===CFG.states.open&&filtroBase(p,acc)&&String(p.strategy).toUpperCase()===LISTA.estrategia);
   const rows=l.map(p=>({t:p.ticker,s:sec(p.ticker),d:p.dateOpen?Math.round((hoy-p.dateOpen)/864e5):(p.days??null),
-    roi:r3(p.roi),a:r3(p.alpha),c:r3(Math.abs(p.netliq||0)/cap*100)}))
+    roi:r3(p.roi),a:r3(p.alpha),c:r3(Math.abs(p.netliq||0)/cap*100),...(esBot(p)?{b:1}:{})}))
     .sort((a,b)=>(b.roi??-1e9)-(a.roi??-1e9));
   return {rows,invertido:r3(l.reduce((s,p)=>s+Math.abs(p.netliq||0),0)/cap*100)};
 }
-function cerradas(pos,acc,cap,sec,hoy){
-  const desde=iso(new Date(hoy.getTime()-LISTA.diasCerradas*864e5)),hasta=iso(hoy);
-  const todas=pos.filter(p=>p.state===CFG.states.close&&filtroBase(p,acc)&&p.dateCloseIso&&p.dateCloseIso<=hasta)
-    .sort((a,b)=>a.dateCloseIso<b.dateCloseIso?1:a.dateCloseIso>b.dateCloseIso?-1:0);
-  const semana=todas.filter(p=>p.dateCloseIso>=desde);
-  const l=semana.length>=LISTA.minCerradas?semana:todas.slice(0,LISTA.minCerradas);
+function cerradas(pos,acc,cap,sec,year,hasta){
   /* c = % de la cuenta: en las cerradas NETLIQ está vacío; se usa Max Exposure (lo máximo que llegó a pesar) */
-  return l.map(p=>({t:p.ticker,s:sec(p.ticker),d:p.days,roi:r3(p.roi),a:r3(p.alpha),e:r3(p.efi),c:p.maxExposure?r3(Math.abs(p.maxExposure)/cap*100):null,f:p.dateCloseIso}))
+  return pos.filter(p=>p.state===CFG.states.close&&filtroBase(p,acc)&&p.dateCloseIso&&p.dateCloseIso.startsWith(year+"-")&&p.dateCloseIso<=hasta)
+    .map(p=>({t:p.ticker,s:sec(p.ticker),d:p.days,roi:r3(p.roi),a:r3(p.alpha),e:r3(p.efi),c:p.maxExposure?r3(Math.abs(p.maxExposure)/cap*100):null,f:p.dateCloseIso,...(esBot(p)?{b:1}:{})}))
     .sort((a,b)=>a.f<b.f?1:a.f>b.f?-1:(b.roi??-1e9)-(a.roi??-1e9));
+}
+/* rentabilidad y curva de una parte de la cuenta, sobre el capital de la clave indicada */
+function parte(vista,clave,year){
+  const cap=CFG.capitalBase[clave];if(!(cap>0))return null;
+  const m=METRICS.compute(vista.map(p=>({...p,account:clave})),{account:clave,year,subject:SUBJECT});
+  const cum=m.daily.cum;
+  return {rentPct:r3(m.kpis.cagr),peakPct:r3(Math.max(0,...cum)/cap*100),operaciones:m.kpis.operaciones,
+    curva:{d:m.daily.isoDates,v:cum.map(c=>r3(c/cap*100))}};
 }
 
 /* ---------- principal ---------- */
@@ -127,36 +134,45 @@ async function cargar(url,file,label,parse,min){
 const positions=await cargar(CFG.sources.POSITIONS.url,process.env.POSITIONS_FILE,"POSITIONS",t=>SHEETS.normalizePositions(SHEETS.parseCSV(t)),20);
 const spyRows=await cargar(CFG.sources.SPY.url,process.env.SPY_FILE,"SPY",t=>SHEETS.normalizeSPY(SHEETS.parseCSV(t)),20);
 
-const desde=iso(new Date(hoy.getTime()-LISTA.diasCerradas*864e5));
-const tks=[...new Set(positions.filter(p=>p.subject===SUBJECT&&p.ticker&&(p.state===CFG.states.open||(p.dateCloseIso&&p.dateCloseIso>=desde))).map(p=>p.ticker))];
+const yearAct=hoy.getFullYear();
+const tks=[...new Set(positions.filter(p=>p.subject===SUBJECT&&p.ticker&&(p.state===CFG.states.open||(p.dateCloseIso&&p.dateCloseIso>=PRIMER_ANIO+"-01-01"))).map(p=>p.ticker))];
 const sec=await sectores(tks);
 
-const spyR=spyRows.filter(p=>p.iso>=year+"-01-01"&&p.iso<=iso(hoy));
-const base=spyR.length>1?spyR[0].close:null;
-const out={generado:hoy.toISOString(),year,titulo:"Arturo - (2035) Especulación",cuentas:{},
-  spy:base?{pct:r3((spyR[spyR.length-1].close/base-1)*100),d:spyR.map(p=>p.iso),v:spyR.map(p=>r3((p.close/base-1)*100))}:null,
-  diasCerradas:LISTA.diasCerradas,minCerradas:LISTA.minCerradas,dd:{aviso:CFG.riskThresholds.ddWarnPct,peligro:CFG.riskThresholds.ddDangerPct,limite:CFG.riskThresholds.ddMaxPct}};
+const out={generado:hoy.toISOString(),year:yearAct,titulo:"Arturo - (2035) Especulación",anios:{},visibles:LISTA.visibles,
+  bot:{nombre:BOT.nombre,objetivo:BOT.objetivo,claim:BOT.claim},
+  dd:{aviso:CFG.riskThresholds.ddWarnPct,peligro:CFG.riskThresholds.ddDangerPct,limite:CFG.riskThresholds.ddMaxPct}};
 
-for(const acc of Object.keys(CUENTAS)){
-  const C=CUENTAS[acc];const cap=CFG.capitalBase[acc];
-  if(!(cap>0)){console.log(acc+": sin capital base en CONFIG_PRIVADA; pestaña omitida");continue;}
-  /* vista de la pestaña: las posiciones de su filtro, re-etiquetadas con la clave de la pestaña para que METRICS
-     (que filtra por p.account y toma el capital de esa clave) calcule sobre ellas sin tocar el motor */
-  const vista=positions.filter(p=>enPestana(p,C)).map(p=>({...p,account:acc}));
-  const m=METRICS.compute(vista,{account:acc,year,subject:SUBJECT});const k=m.kpis;const cum=m.daily.cum;
-  const ab=abiertas(vista,acc,cap,sec,hoy);const ce=cerradas(vista,acc,cap,sec,hoy);
-  const fmt=d=>d.toLocaleDateString("es-ES",{day:"numeric",month:"short",timeZone:process.env.TZ||"Europe/Madrid"});
-  out.cuentas[acc]={label:C.label,claim:C.claim,bot:!!C.bot,objetivo:C.objetivo??CFG.targets.annualPctByAccount[acc],
-    kpis:{operaciones:k.operaciones,rentPct:r3(k.cagr),peakPct:r3(Math.max(0,...cum)/cap*100),
-      winRate:r3(k.winRate),profitFactor:r3(k.profitFactor),rr:r3(k.rr),efi:r3(k.efi),sharpe:r3(k.sharpe),sortino:r3(k.sortino),
-      recovery:r3(k.recovery),roiMedio:r3(k.roiMedio),avgGainPct:r3(k.avgGainPct),avgLossPct:r3(k.avgLossPct),
-      medianaDias:r3(k.medianaDias),streakWins:k.streakWins,streakLosses:k.streakLosses,
-      maxDDPct:r3(Math.abs(m.maxDrawdownAbs)/cap*100),curDDPct:r3(Math.abs(m.currentDD)/cap*100)},
-    curva:{d:m.daily.isoDates,v:cum.map(c=>r3(c/cap*100))},
-    abiertas:ab.rows,invertido:ab.invertido,cerradas:ce,
-    rango:fmt(new Date(hoy.getTime()-LISTA.diasCerradas*864e5))+" → "+fmt(hoy)};
-  console.log(acc+": "+k.operaciones+" cerradas en "+year+" · "+ab.rows.length+" abiertas · "+ce.length+" en la lista de cerradas");
+for(let y=PRIMER_ANIO;y<=yearAct;y++){
+  const actual=y===yearAct;
+  const corte=actual?hoy:new Date(Date.UTC(y,11,31,22,0));const hasta=actual?iso(hoy):y+"-12-31";
+  const spyR=spyRows.filter(p=>p.iso>=y+"-01-01"&&p.iso<=hasta);
+  const base=spyR.length>1?spyR[0].close:null;
+  const A={corte:corte.toISOString(),actual,cuentas:{},
+    spy:base?{pct:r3((spyR[spyR.length-1].close/base-1)*100),d:spyR.map(p=>p.iso),v:spyR.map(p=>r3((p.close/base-1)*100))}:null};
+  for(const acc of Object.keys(CUENTAS)){
+    const C=CUENTAS[acc];const cap=CFG.capitalBase[acc];
+    if(!(cap>0)){console.log(acc+": sin capital base en CONFIG_PRIVADA; pestaña omitida");continue;}
+    /* vista de la pestaña: sus posiciones re-etiquetadas con la clave de la pestaña (METRICS filtra por p.account) */
+    const vista=positions.filter(p=>enPestana(p,C)).map(p=>({...p,account:acc}));
+    const m=METRICS.compute(vista,{account:acc,year:y,subject:SUBJECT});const k=m.kpis;const cum=m.daily.cum;
+    const ab=actual?abiertas(vista,acc,cap,sec,hoy):null;const ce=cerradas(vista,acc,cap,sec,y,hasta);
+    const D={label:C.label,claim:C.claim,conBot:!!C.conBot,objetivo:CFG.targets.annualPctByAccount[acc],
+      kpis:{operaciones:k.operaciones,rentPct:r3(k.cagr),peakPct:r3(Math.max(0,...cum)/cap*100),
+        winRate:r3(k.winRate),profitFactor:r3(k.profitFactor),rr:r3(k.rr),efi:r3(k.efi),sharpe:r3(k.sharpe),sortino:r3(k.sortino),
+        recovery:r3(k.recovery),roiMedio:r3(k.roiMedio),avgGainPct:r3(k.avgGainPct),avgLossPct:r3(k.avgLossPct),
+        medianaDias:r3(k.medianaDias),streakWins:k.streakWins,streakLosses:k.streakLosses,
+        maxDDPct:r3(Math.abs(m.maxDrawdownAbs)/cap*100),curDDPct:r3(Math.abs(m.currentDD)/cap*100)},
+      curva:{d:m.daily.isoDates,v:cum.map(c=>r3(c/cap*100))},
+      abiertas:ab?ab.rows:null,invertido:ab?ab.invertido:null,cerradas:ce};
+    if(C.conBot){
+      const bot=parte(vista.filter(esBot),BOT.clave,y);
+      if(bot&&bot.operaciones)D.partes={sinBot:parte(vista.filter(p=>!esBot(p)),acc,y),bot};
+    }
+    A.cuentas[acc]=D;
+    console.log(y+" "+acc+": "+k.operaciones+" cerradas · "+(ab?ab.rows.length+" abiertas · ":"")+ce.length+" en la lista"+(D.partes?" · con desglose del bot":""));
+  }
+  out.anios[y]=A;
 }
 fs.mkdirSync(path.dirname(OUT)||".",{recursive:true});
 fs.writeFileSync(OUT,JSON.stringify(out));
-console.log("snapshot.json listo ("+spyR.length+" cierres de SPY, "+EXCLUDE.list().length+" exclusiones)");
+console.log("snapshot.json listo ("+EXCLUDE.list().length+" exclusiones)");
