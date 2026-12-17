@@ -125,6 +125,8 @@ h2{font-size:18px;font-weight:750;letter-spacing:-.01em}
 .row__b{font-size:17px;line-height:1;align-self:center;text-align:center}
 .rows--bot .row{grid-template-columns:22px 1fr auto}
 .rows--bot .row__meta{grid-column:2/-1}
+.card-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.retraso{font-size:11px;font-weight:700;color:var(--warn);background:#fff7e0;border:1px solid #ecd9a3;border-radius:999px;padding:2px 9px;white-space:nowrap;cursor:help}
 .mas{display:block;width:100%;margin-top:12px;padding:11px;border:1px solid var(--line);border-radius:11px;background:#f3f6f9;
   color:var(--accent);font:inherit;font-weight:700;font-size:14px;cursor:pointer}
 .mas:hover{background:#eaf0f7}
@@ -440,15 +442,23 @@ function rowsHTML(list,kind,bot){
   return head+'<div class="rows'+(bot?' rows--bot':'')+'" style="--cols:'+cols+'">'+body+'</div>';
 }
 function fechaCorta(iso){const p=iso.split("-");return new Date(+p[0],+p[1]-1,+p[2]).toLocaleDateString("es-ES",{day:"numeric",month:"short"});}
+/* La Bitácora se actualiza a mano de cara al fin de semana: las posiciones van con datos del último viernes.
+   Viernes = el último viernes anterior a la fecha de generación (la ejecución del sábado por la mañana ya lo recoge). */
+function avisoViernes(){
+  if(!Y().actual)return "";
+  const v=new Date(new Date(SNAPSHOT.generado).getTime()-864e5);while(v.getDay()!==5)v.setDate(v.getDate()-1);
+  return '<span class="retraso" title="Las posiciones se actualizan cada viernes, de cara al fin de semana">⏱ Datos al viernes '+
+    v.toLocaleDateString("es-ES",{day:"numeric",month:"short"})+'</span>';
+}
 function listsHTML(){
   const d=D(), bot=!!d.conBot, N=SNAPSHOT.visibles||10;
-  const ab=d.abiertas?'<section class="card"><div class="eyebrow">Ahora mismo</div>'+
+  const ab=d.abiertas?'<section class="card"><div class="card-top"><div class="eyebrow">Ahora mismo</div>'+avisoViernes()+'</div>'+
     '<h2 style="margin:4px 0 2px">Posiciones abiertas</h2>'+
     '<div class="sub">'+(d.abiertas.length?p(d.invertido,1)+' de la cuenta invertido · ROI y alpha no realizados':'Toda la cuenta en liquidez')+'</div>'+
     rowsHTML(d.abiertas,"open",bot)+'</section>':'';
   const ce=d.cerradas, ver=TODAS?ce:ce.slice(0,N);
   const boton=ce.length>N?'<button class="mas" id="mas">'+(TODAS?'Ver solo las '+N+' últimas':'Ver todas ('+ce.length+')')+'</button>':'';
-  return ab+'<section class="card" id="cierres"><div class="eyebrow">Últimos cierres</div>'+
+  return ab+'<section class="card" id="cierres"><div class="card-top"><div class="eyebrow">Últimos cierres</div>'+avisoViernes()+'</div>'+
     '<h2 style="margin:4px 0 2px">Posiciones cerradas</h2>'+
     '<div class="sub"><b>'+d.kpis.operaciones+' operaciones cerradas en '+YEAR+'</b> · % EFI = cuánto del recorrido se capturó · % cuenta = peso máximo que tuvo</div>'+
     rowsHTML(ver,"closed",bot)+boton+'</section>';
